@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+
+# Copyright Matheus Tavares 2022
+# Customize prompt with git info, exit status and elapsed time
+#
+# adapted from https://coderwall.com/p/fasnya/add-git-branch-name-to-bash-prompt,
+# https://jakemccrary.com/blog/2015/05/03/put-the-last-commands-run-time-in-your-bash-prompt/
+# and https://stackoverflow.com/questions/3058325/what-is-the-difference-between-ps1-and-prompt-command#answer-3058390
+# Note: depends on the program "cformattime" to work
+
+if test -z "$RESTORE"
+then
+	declare -r GREEN="\001\033[32m\002"
+	declare -r LIGHT_BLUE="\001\033[1;34m\002"
+	declare -r LIGHT_GREEN="\001\033[1;32;49m\002"
+	declare -r DARK_GREEN="\001\033[90m\002"
+	declare -r RED="\001\033[1;31;49m\002"
+	declare -r ORANGE="\001\033[33m\002"
+	declare -r RESTORE="\001\033[0m\002" #0m restores to the terminal's default color
+fi
+
+#source /usr/share/git/git-prompt.sh
+source ~/.prompt/git-prompt.sh
+#export GIT_PS1_SHOWDIRTYSTATE=true
+#export GIT_PS1_SHOWUNTRACKEDFILES=true
+#export GIT_PS1_SHOWUPSTREAM="auto"
+
+# Some extra colors in case you want to use in the future
+# declare -r CYAN="\[\033[0;36m\]"
+# declare -r PURPLE="\[\033[0;35m\]"
+# declare -r BROWN="\[\033[0;33m\]"
+# declare -r LIGHT_GRAY="\[\033[0;37m\]"
+# declare -r LIGHT_BLUE="\[\033[1;34m\]"
+# declare -r LIGHT_CYAN="\[\033[1;36m\]"
+# declare -r LIGHT_RED="\[\033[1;31m\]"
+# declare -r LIGHT_PURPLE="\[\033[1;35m\]"
+# declare -r YELLOW="\[\033[1;33m\]"
+# declare -r WHITE="\[\033[1;37m\]"
+
+__parse_git_branch() {
+	local -r FORMAT="$ORANGE%s$RESTORE"
+	local branch=`git branch 2> /dev/null | sed -e '/^[^*]/d' -e 's/* \(.*\)/\1/'`
+
+	if [[ "$branch" == "" ]]; then
+		return;
+	elif [[ "$branch" == \(* ]]; then
+		printf "$FORMAT" " $branch"
+	else
+		printf "$FORMAT" " ($branch)"
+	fi
+}
+
+__exit_code_to_string() {
+	if [[ "$1" == "0" ]]; then
+		return
+		#printf " $LIGHT_GREEN[✓]$RESTORE"
+	else
+		printf " $RED[✗]$RESTORE"
+	fi
+}
+
+__colored_git_info() {
+	local -r FORMAT="$ORANGE%s$RESTORE"
+	if test -n "$PROMPT_NOGIT"
+	then
+		printf ""
+	else
+		printf "$FORMAT" "$(__git_ps1)"
+	fi
+}
+
+__get_ssh_str() {
+	if test "$(hostname)" != "hu-mathbern-lv"
+	then
+		printf "${RED}[THIS IS NOT YOUR VM]$RESTORE "
+	else
+		printf ""
+	fi
+}
+
+__get_prompt_str() {
+	local exit_code_str="$(__exit_code_to_string $?)"
+	#local git_info="$(__parse_git_branch)"
+	local git_info="$(__colored_git_info)"
+	#local local_info="$USER@$HOSTNAME"
+	#local date_info="$(date +%H:%M:%S)"
+	local elapsed_info=$(printf "$LIGHT_GREEN[${__prompt_timer_show}]$RESTORE")
+	local working_dir=$(printf "$LIGHT_BLUE${PWD/#$HOME/\~}$RESTORE")
+	local ssh_str="$(__get_ssh_str)"
+	echo "$elapsed_info $ssh_str$working_dir$git_info$exit_code_str \$ "
+}
+
+__format_dir() {
+	if test "$PWD" == "$HOME"
+	then
+		echo "~"
+	else
+		echo "$(basename "$PWD")"
+	fi
+}
+
+__shell_name() {
+	echo "$(basename "$SHELL")"
+}
+
+__display_title() {
+	local cmd="$1"
+	if test "$cmd" != "__prompt_timer_stop" && test -n "$cmd"
+	then
+		local tab_title="$cmd ($(__format_dir))"
+		echo -ne "\033]0;$tab_title\007"
+	fi
+}
+
+if test -x /local/mnt/workspace/bin/cformattime
+then
+	__get_timer_start='date +%s%N'
+	__get_timer_stop='cformattime $((`date +%s%N` - $__prompt_timer))'
+else
+	__get_timer_start='date +%s'
+	__get_timer_stop='echo -n "$((`date +%s` - $__prompt_timer))s"'
+fi
+
+__prompt_timer_start() {
+	if test -z "$__prompt_timer"
+	then
+		__prompt_timer="$(eval "$__get_timer_start")"
+		__last_cmd="$1"
+		__display_title "$__last_cmd"
+		#__display_title "$(__shell_name)"
+
+	fi
+}
+
+__prompt_timer_stop() {
+	__prompt_timer_show="$(eval "$__get_timer_stop")"
+	unset __prompt_timer
+	__display_title "$__last_cmd"
+	#__display_title $(__shell_name)
+}
+
+trap '__prompt_timer_start $BASH_COMMAND' DEBUG
+PROMPT_COMMAND=__prompt_timer_stop
+
+export PS1="\$(__get_prompt_str)"
+__last_cmd="$(__shell_name)"
+

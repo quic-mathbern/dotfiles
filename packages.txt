@@ -1,0 +1,5 @@
+vim-plugged
+qvim
+git-jump
+fd-find
+tig
