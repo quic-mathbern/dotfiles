@@ -2,6 +2,18 @@
 	email = matheus.tavb@gmail.com
 	name = Matheus Tavares Bernardino
 
+[sendemail]
+	suppresscc = self
+	chainReplyTo = false
+	thread = true
+	annotate = true
+	confirm = always
+	smtpencryption = tls
+	smtpuser = "" 
+	smtpserver = smtp.gmail.com
+	smtpserverport = 587
+	smtppass = ""
+
 [rebase]
 	missingCommitsCheck = error
 [commit]
@@ -50,32 +62,16 @@ lc = "!f() { :; git reflog --color=always --grep-reflog=\"checkout: moving from\
 	cpc = cherry-pick --continue
 	rc = rebase --continue
 	arc = "!git add `git diff --name-only --diff-filter=U --relative` && git rebase --continue"
+	amc = "!git add `git diff --name-only --diff-filter=U --relative` && git merge --continue"
+	acc = "!git add `git diff --name-only --diff-filter=U --relative` && git cherry-pick --continue"
 	rshow = "!git show `tail -n1 .git/rebase-merge/done | cut -d' ' -f2`"
-[filter "cat"]
-	required = true
-	smudge = echo "smudging %f" >&2 && cat
-	clean = echo "cleaning %f" >&2 && cat
-[filter "x2y-out"]
-	required = true
-	smudge = echo "smudging %f" >>/tmp/log && tr x y
-	clean = echo "cleaning %f" >>/tmp/log && tr y x
-[filter "sleep"]
-	required = true
-	smudge = sleep 4 && echo "sleep smudging %f" >&2 && cat
-	clean = sleep 4 && echo "sleep cleaning %f" >&2 && cat
-[filter "fail"]
-	required = true
-	smudge = non-existent-cmd
-	clean = non-existent-cmd
+
 [init]
 	defaultBranch = main
-
 
 [core]
 #    pager = delta
 
-[interactive]
-#    diffFilter = delta --color-only
 [add.interactive]
     useBuiltin = false # required for git 2.37.0
 
@@ -88,6 +84,7 @@ lc = "!f() { :; git reflog --color=always --grep-reflog=\"checkout: moving from\
 
 #[diff]
 #    colorMoved = default
+
 [submodule]
         recurse = true
 [push]
